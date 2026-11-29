@@ -88,6 +88,30 @@ export const POSES = {
     [36, -126], [64, -94], [-20, -128], [-26, -104],
     [17, -44], [22, 0], [-9, -43], [-13, 0],
   ),
+  // Kaito's special (Ember Bolt): both palms drawn back to one hip, gathering
+  // flame — then thrust out together to loose the fireball.
+  kaitoSpecialWindup: pose(
+    [-2, -85], [-4, -124], [-1, -151],
+    [-12, -104], [-24, -92], [-24, -100], [-30, -88],
+    [14, -46], [18, 0], [-11, -44], [-15, 0],
+  ),
+  kaitoSpecialStrike: pose(
+    [3, -86], [11, -123], [15, -149],
+    [32, -118], [56, -116], [24, -106], [42, -104],
+    [15, -46], [19, 0], [-10, -44], [-14, 0],
+  ),
+  // Vera's special (Glacier Shard): the front arm rears high, frost gathering —
+  // then snaps level, palm out, and the shard is away.
+  veraSpecialWindup: pose(
+    [-2, -85], [-4, -126], [-3, -154],
+    [10, -146], [4, -170], [-24, -104], [-16, -90],
+    [13, -45], [17, 0], [-11, -43], [-15, 0],
+  ),
+  veraSpecialStrike: pose(
+    [3, -85], [12, -122], [16, -148],
+    [34, -120], [60, -118], [-22, -106], [-14, -92],
+    [15, -45], [19, 0], [-10, -43], [-14, 0],
+  ),
 };
 
 export function clonePose(p) {

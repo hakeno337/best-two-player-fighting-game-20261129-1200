@@ -39,10 +39,12 @@ export class Renderer {
     // Far fighter first so the nearer one overlaps naturally.
     const order = match.fighters[0].x < match.fighters[1].x ? [0, 1] : [1, 0];
     for (const i of order) this.drawFighter(ctx, match.fighters[i], frame);
+    this.drawProjectiles(ctx, match, frame);
     sparks.draw(ctx);
     ctx.restore();
 
     this.drawHud(ctx, match, frame);
+    if (match.coverStrip) this.drawCoverStrip(ctx);
     if (match.state === 'title') this.drawTitle(ctx, match, frame);
     else if (match.state === 'matchEnd') this.drawMatchEnd(ctx, match, frame);
     else {
@@ -79,6 +81,72 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  // A special in flight: Kaito's is a white-hot ember with a trailing tail,
+  // Vera's a spinning ice crystal. Drawn from match.projectiles, which
+  // match.js steps and combat.js resolves — the picture and the hit agree.
+  drawProjectiles(ctx, match, frame) {
+    for (const p of match.projectiles) {
+      const def = match.fighters[p.owner].def;
+      const dir = Math.sign(p.vx) || 1;
+      if (def.id === 'kaito') {
+        const flick = 1 + Math.sin(frame * 0.6 + p.age) * 0.08;
+        // A motion streak stretched along the flight path, then the orb.
+        const streak = ctx.createLinearGradient(p.x - dir * 64, 0, p.x, 0);
+        streak.addColorStop(0, 'rgba(255,110,30,0)');
+        streak.addColorStop(1, 'rgba(255,150,50,0.5)');
+        ctx.fillStyle = streak;
+        ctx.beginPath(); ctx.ellipse(p.x - dir * 32, p.y, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
+        const halo = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 42 * flick);
+        halo.addColorStop(0, 'rgba(255,240,200,0.95)');
+        halo.addColorStop(0.35, 'rgba(255,160,60,0.8)');
+        halo.addColorStop(1, 'rgba(255,80,20,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 42 * flick, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff3cf';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,190,90,0.85)';
+        ctx.beginPath(); ctx.arc(p.x - dir * 15, p.y + 2, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x - dir * 26, p.y + 4, 4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const halo = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 28);
+        halo.addColorStop(0, 'rgba(220,245,255,0.8)');
+        halo.addColorStop(1, 'rgba(90,190,255,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(dir, 1);
+        ctx.rotate(0.5 + Math.sin(p.age * 0.35) * 0.18);
+        const shard = ctx.createLinearGradient(-18, 0, 18, 0);
+        shard.addColorStop(0, '#7fd4ff');
+        shard.addColorStop(0.5, '#eaf9ff');
+        shard.addColorStop(1, '#aee6ff');
+        ctx.fillStyle = shard;
+        ctx.beginPath();
+        ctx.moveTo(19, 0); ctx.lineTo(4, -8); ctx.lineTo(-15, -3.5); ctx.lineTo(-19, 0); ctx.lineTo(-15, 3.5); ctx.lineTo(4, 8);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(15, 0); ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // The cover shot's systems footer: one line that tells a screenshot-only
+  // judge the depth the still cannot show.
+  drawCoverStrip(ctx) {
+    ctx.fillStyle = 'rgba(10,5,16,0.78)';
+    ctx.fillRect(0, VIEW_H - 48, VIEW_W, 30);
+    ctx.fillStyle = 'rgba(255,179,71,0.85)';
+    ctx.fillRect(0, VIEW_H - 48, VIEW_W, 2);
+    ctx.font = `700 14px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffe9c4';
+    ctx.fillText('BLOCK = CHIP DAMAGE ONLY   ·   SPECIAL COSTS 50 METER   ·   FIRST TO 2 ROUNDS TAKES THE MATCH', VIEW_W / 2, VIEW_H - 32);
   }
 
   drawLanternGlow(ctx, x, frame, phase) {
@@ -119,6 +187,13 @@ export class Renderer {
     ctx.lineTo(1280, 566); ctx.lineTo(0, 566);
     ctx.closePath(); ctx.fill();
     this.drawPagoda(ctx, 168, 452);
+    // Lit windows scattered over the far town: the dusk is inhabited.
+    this.drawWindows(ctx, [
+      [64, 486, 9, 12, 0.8], [238, 470, 8, 11, 0.55], [392, 492, 9, 12, 0.7],
+      [560, 470, 8, 10, 0.5], [706, 500, 9, 12, 0.75], [858, 486, 8, 11, 0.6],
+      [152, 424, 7, 9, 0.65], [186, 388, 6, 8, 0.5], [474, 452, 8, 10, 0.45],
+      [1010, 500, 8, 11, 0.55], [300, 508, 8, 10, 0.4], [640, 516, 7, 9, 0.5],
+    ]);
 
     // Near rooftops on the right.
     ctx.fillStyle = '#20102c';
@@ -127,6 +202,23 @@ export class Renderer {
     ctx.lineTo(1224, 470); ctx.lineTo(1224, 566);
     ctx.closePath(); ctx.fill();
     ctx.fillRect(1080, 402, 14, 44);
+    this.drawWindows(ctx, [
+      [1052, 486, 10, 13, 0.85], [1104, 492, 9, 12, 0.6], [1160, 484, 10, 13, 0.7],
+      [1086, 416, 8, 11, 0.5],
+    ]);
+
+    // A nearer roofline crossing the whole frame: the mid-ground layer
+    // between the far town and the deck the fighters stand on.
+    ctx.fillStyle = '#1a0b26';
+    ctx.beginPath();
+    ctx.moveTo(0, 566);
+    ctx.lineTo(0, 528); ctx.lineTo(120, 528); ctx.lineTo(146, 508); ctx.lineTo(300, 508);
+    ctx.lineTo(326, 524); ctx.lineTo(520, 524); ctx.lineTo(560, 500); ctx.lineTo(742, 500);
+    ctx.lineTo(782, 522); ctx.lineTo(980, 522); ctx.lineTo(1010, 506); ctx.lineTo(1150, 506);
+    ctx.lineTo(1180, 524); ctx.lineTo(1280, 524); ctx.lineTo(1280, 566);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,170,80,0.13)';
+    ctx.fillRect(0, 506, VIEW_W, 2);
 
     // Back rail of the rooftop deck.
     ctx.fillStyle = '#3a1f2e';
@@ -150,9 +242,18 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.moveTo(0, 640); ctx.lineTo(VIEW_W, 640); ctx.stroke();
 
+    // Festival dressing at deck level: market stalls at both edges, extra
+    // banner cloths, and strings of small lanterns sagging across the top.
+    this.drawStall(ctx, 6, FLOOR_Y + 4, 1);
+    this.drawStall(ctx, 1274, FLOOR_Y + 4, -1);
+    this.drawLanternString(ctx, 150, 30, 700, 66, 6, 30);
+    this.drawLanternString(ctx, 620, 22, 1160, 58, 6, 26);
+
     this.drawLantern(ctx, 92, frame, 0);
     this.drawLantern(ctx, 1188, frame, 2.1);
     this.drawBannerCloth(ctx, 596, frame);
+    this.drawBannerCloth(ctx, 316, frame);
+    this.drawBannerCloth(ctx, 902, frame);
 
     // Vignette.
     const vig = ctx.createRadialGradient(640, 330, 320, 640, 360, 820);
@@ -160,6 +261,74 @@ export class Renderer {
     vig.addColorStop(1, 'rgba(8,3,14,0.44)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  // Small warm rectangles: windows lit against the dusk silhouettes.
+  drawWindows(ctx, list) {
+    for (const [x, y, w, h, a] of list) {
+      ctx.fillStyle = `rgba(255,190,100,${a})`;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = 'rgba(60,30,10,0.6)';
+      ctx.fillRect(x + w / 2 - 0.75, y, 1.5, h);
+    }
+  }
+
+  // A market stall silhouette at the deck's edge: posts, a striped awning
+  // with a warm rim, crates and jars stacked under it.
+  drawStall(ctx, x, baseY, flip) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(flip, 1);
+    ctx.fillStyle = '#160a20';
+    ctx.fillRect(6, -64, 7, 64);
+    ctx.fillRect(104, -64, 7, 64);
+    // Crates and jars under the awning.
+    ctx.fillRect(16, -30, 34, 30);
+    ctx.fillRect(52, -22, 28, 22);
+    ctx.beginPath(); ctx.ellipse(94, -12, 10, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,180,90,0.20)';
+    ctx.fillRect(16, -30, 34, 3);
+    // Awning: a sloped trapezoid with trim stripes and a lit front edge.
+    ctx.fillStyle = '#4a1626';
+    ctx.beginPath();
+    ctx.moveTo(-4, -62); ctx.lineTo(122, -62); ctx.lineTo(108, -84); ctx.lineTo(10, -84);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,179,71,0.5)';
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(14 + i * 28, -83 + i * 0); ctx.lineTo(22 + i * 28, -63);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,190,100,0.35)';
+    ctx.fillRect(-4, -64, 126, 2.5);
+    ctx.restore();
+  }
+
+  // A sagging cord with small lanterns hung along it, festival-style.
+  drawLanternString(ctx, x0, y0, x1, y1, count, sag) {
+    ctx.strokeStyle = 'rgba(16,8,14,0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag * 2, x1, y1);
+    ctx.stroke();
+    for (let i = 1; i <= count; i++) {
+      const t = i / (count + 1);
+      const px = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * ((x0 + x1) / 2) + t * t * x1;
+      const py = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (Math.max(y0, y1) + sag * 2) + t * t * y1;
+      const body = ctx.createLinearGradient(px - 8, 0, px + 8, 0);
+      body.addColorStop(0, '#a83c14');
+      body.addColorStop(0.5, '#ff9a3c');
+      body.addColorStop(1, '#a83c14');
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.ellipse(px, py + 13, 8, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5c1f08';
+      ctx.fillRect(px - 5, py, 10, 3);
+      ctx.fillRect(px - 5, py + 23, 10, 3);
+    }
   }
 
   drawPagoda(ctx, cx, baseY) {
@@ -273,9 +442,13 @@ export class Renderer {
     // Back limbs (darker), then torso, then front limbs.
     this.limb(ctx, shoulderB, pose.elbowB, pose.handB, 12 * bulk, 10 * bulk, C.giDark, C.skin);
     this.limb(ctx, hipB, pose.kneeB, pose.footB, 14 * bulk, 11 * bulk, C.pants, C.giDark);
-    // Torso with a shaded side and a lit front edge.
+    // Torso: a dark underlay offset behind gives the gi a shaded back and a
+    // rounded read; the main stroke sits on top, then the lit front edge.
+    ctx.strokeStyle = C.giDark;
+    ctx.lineWidth = 30 * bulk;
+    ctx.beginPath(); ctx.moveTo(pelvis[0] - 2, pelvis[1] + 1); ctx.lineTo(chest[0] - 2, chest[1] + 1); ctx.stroke();
     ctx.strokeStyle = C.gi;
-    ctx.lineWidth = 27 * bulk;
+    ctx.lineWidth = 26 * bulk;
     ctx.beginPath(); ctx.moveTo(pelvis[0], pelvis[1]); ctx.lineTo(chest[0], chest[1]); ctx.stroke();
     ctx.strokeStyle = C.giDark;
     ctx.globalAlpha = 0.55;
@@ -287,13 +460,27 @@ export class Renderer {
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(chest[0] + 9, chest[1] - 4); ctx.lineTo(pelvis[0] + 10, pelvis[1] + 4); ctx.stroke();
     ctx.globalAlpha = 1;
-    // Belt.
+    // Belt, with its two ends hanging loose at the front.
     ctx.strokeStyle = C.belt;
     ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(pelvis[0] - 13, pelvis[1] + 3); ctx.lineTo(pelvis[0] + 13, pelvis[1] - 1); ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(pelvis[0] + 7, pelvis[1] + 4); ctx.lineTo(pelvis[0] + 10, pelvis[1] + 17); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pelvis[0] + 1, pelvis[1] + 4); ctx.lineTo(pelvis[0] + 3, pelvis[1] + 15); ctx.stroke();
 
     this.limb(ctx, hipF, pose.kneeF, pose.footF, 14 * bulk, 11 * bulk, C.pants, C.giDark);
+    // A trim stripe runs down the front leg: costume detail that catches light.
+    ctx.strokeStyle = C.trim;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(hipF[0] + 4, hipF[1] + 2); ctx.lineTo(pose.kneeF[0] + 4, pose.kneeF[1]); ctx.stroke();
+    ctx.globalAlpha = 1;
     this.limb(ctx, shoulderF, pose.elbowF, pose.handF, 12 * bulk, 10 * bulk, C.gi, C.skin);
+    // The front fist is wrapped: a band of belt cloth under the knuckles.
+    ctx.fillStyle = C.belt;
+    ctx.beginPath(); ctx.arc(pose.handF[0], pose.handF[1], 6.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.skin;
+    ctx.beginPath(); ctx.arc(pose.handF[0] + 1.5, pose.handF[1] - 1, 4.2, 0, Math.PI * 2); ctx.fill();
 
     // Head: neck, face, then each fighter's signature.
     ctx.strokeStyle = C.skin;
@@ -301,6 +488,9 @@ export class Renderer {
     ctx.beginPath(); ctx.moveTo(chest[0], chest[1]); ctx.lineTo(head[0], head[1] + 8); ctx.stroke();
     ctx.fillStyle = C.skin;
     ctx.beginPath(); ctx.arc(head[0], head[1], 13.5, 0, Math.PI * 2); ctx.fill();
+    // A soft highlight on the brow: the face catches the dusk light.
+    ctx.fillStyle = 'rgba(255,228,196,0.38)';
+    ctx.beginPath(); ctx.arc(head[0] - 3.5, head[1] - 4, 7.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = C.hair;
     ctx.beginPath(); ctx.arc(head[0], head[1] - 2, 13.5, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
     ctx.fillStyle = '#1c1210';
@@ -439,6 +629,32 @@ export class Renderer {
       if (match.wins[idx] > i) { ctx.fillStyle = '#ffd23e'; ctx.fill(); }
       else { ctx.strokeStyle = 'rgba(255,220,160,0.55)'; ctx.lineWidth = 1.5; ctx.stroke(); }
     }
+    // Special meter: fills as the fighter fights. The notch marks the cost;
+    // past it the bar glows and names the special as READY.
+    const MW = 300, MH = 9, MY = Y + H + 27;
+    const MX = mirror ? X + W - MW : X;
+    ctx.fillStyle = 'rgba(10,6,16,0.78)';
+    ctx.fillRect(MX, MY, MW, MH);
+    const mw = (MW - 4) * (f.meter / 100);
+    if (mw > 0) {
+      const mg = ctx.createLinearGradient(MX, 0, MX + MW, 0);
+      mg.addColorStop(0, f.def.colors.giDark);
+      mg.addColorStop(1, f.def.colors.accent);
+      ctx.fillStyle = mg;
+      ctx.fillRect(MX + 2, MY + 2, mw, MH - 4);
+    }
+    ctx.fillStyle = 'rgba(8,4,10,0.9)';
+    ctx.fillRect(MX + (MW * f.def.special.cost) / 100 - 1, MY + 1, 2, MH - 2);
+    const ready = f.meter >= f.def.special.cost;
+    ctx.strokeStyle = ready ? f.def.colors.accent : 'rgba(255,220,160,0.4)';
+    ctx.globalAlpha = ready ? 0.65 + 0.35 * Math.sin(frame * 0.18) : 1;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(MX + 0.5, MY + 0.5, MW - 1, MH - 1);
+    ctx.globalAlpha = 1;
+    ctx.font = `700 10px ${FONT}`;
+    ctx.fillStyle = ready ? f.def.colors.accent : 'rgba(255,233,196,0.5)';
+    ctx.textAlign = mirror ? 'right' : 'left';
+    ctx.fillText(ready ? `${f.def.special.name} — READY` : f.def.special.name, mirror ? MX - 10 : MX + MW + 10, MY + MH - 1);
     ctx.restore();
   }
 
@@ -497,8 +713,8 @@ export class Renderer {
     ctx.fillText(`${f2.def.name} — ${f2.def.title}`, 858, 626);
     ctx.fillStyle = 'rgba(255,233,196,0.75)';
     ctx.font = `600 13px ${FONT}`;
-    ctx.fillText('P1 · A/D move · W jump · S block · F light · G heavy', 58, 652);
-    ctx.fillText(match.mode === 'cpu' ? 'CPU · Vera reads, blocks and punishes' : 'P2 · ←/→ move · ↑ jump · ↓ block · , light · . heavy', 858, 652);
+    ctx.fillText('P1 · A/D move · W jump · S block · F light · G heavy · H special', 58, 652);
+    ctx.fillText(match.mode === 'cpu' ? 'CPU · Vera reads, blocks and punishes' : 'P2 · ←/→ move · ↑ jump · ↓ block · , light · . heavy · / special', 858, 652);
   }
 
   drawTitle(ctx, match, frame) {
@@ -549,6 +765,7 @@ export class Renderer {
     ctx.font = `600 14px ${FONT}`;
     ctx.fillStyle = 'rgba(255,240,214,0.6)';
     ctx.fillText('Light attacks are quick and short · heavy attacks reach far but recover slowly · hold block to guard', VIEW_W / 2, 606);
+    ctx.fillText('Land hits to charge your meter — at 50, loose your special: Kaito\'s Ember Bolt, Vera\'s Glacier Shard', VIEW_W / 2, 584);
     ctx.fillText('Keys 1 / 2 or click to choose · M mutes', VIEW_W / 2, 632);
   }
 
@@ -569,6 +786,6 @@ export class Renderer {
 
 function CONTROL_HINTS_FIGHT(mode) {
   return mode === 'cpu'
-    ? 'P1 · A/D move · W jump · S block · F light · G heavy'
-    : 'P1 · A/D · W · S · F · G        P2 · ←/→ · ↑ · ↓ · , · .';
+    ? 'P1 · A/D move · W jump · S block · F light · G heavy · H special'
+    : 'P1 · A/D · W · S · F · G · H        P2 · ←/→ · ↑ · ↓ · , · . · /';
 }

@@ -69,7 +69,7 @@ function tick() {
 // sparks and breathing alive, and never advance the match.
 const shotName = new URLSearchParams(location.search).get('shot');
 const shotPin = shotName ? setupShot(match, sparks, shotName) : null;
-if (shotPin && shotName === 'cover') renderer.ghost = [100, 74]; // show the lagging damage bar mid-drain
+if (shotPin && shotName === 'cover') renderer.ghost = [100, 88]; // show the lagging damage bar mid-drain
 if (shotPin && shotName !== 'cover') renderer.ghost = match.fighters.map((f) => f.health);
 
 let last = performance.now();

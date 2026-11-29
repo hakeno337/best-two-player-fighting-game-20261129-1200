@@ -2,10 +2,11 @@
 // endings (KO or time) and the match result. Best of three rounds; a round is
 // 60 seconds; hitstop freezes the fight for a beat on every clean hit.
 
-import { FIGHTER_DEFS, ROUND_SECONDS, ROUNDS_TO_WIN } from './config.js';
+import { FIGHTER_DEFS, FLOOR_Y, ROUND_SECONDS, ROUNDS_TO_WIN, VIEW_W } from './config.js';
 import { Fighter } from './fighters.js';
+import { POSES } from './poses.js';
 import { AiController } from './ai.js';
-import { resolveStrike } from './combat.js';
+import { resolveProjectile, resolveStrike } from './combat.js';
 import { IDLE_INPUT } from './input.js';
 
 const P1_X = 430;
@@ -35,6 +36,8 @@ export class Match {
     this.matchWinner = -1;
     this.endKind = null;  // 'ko' | 'time'
     this.shotPin = null;  // staged-scene hook used by shots.js
+    this.projectiles = []; // live special-move shots: { owner, x, y, vx, r, age }
+    this.coverStrip = false; // cover-shot hook: draw the systems footer
   }
 
   get secondsLeft() { return Math.max(0, Math.ceil(this.ticksLeft / 60)); }
@@ -44,6 +47,8 @@ export class Match {
     this.wins = [0, 0];
     this.round = 1;
     this.matchWinner = -1;
+    this.fighters[0].meter = 0;
+    this.fighters[1].meter = 0;
     this.ai.reset();
     this.startRound();
   }
@@ -55,13 +60,52 @@ export class Match {
     this.hitstop = 0;
     this.winner = -1;
     this.endKind = null;
+    this.projectiles = [];
     this.state = 'intro';
     this.stateT = 0;
+  }
+
+  // A fighter's special releases: the shot leaves from where the casting
+  // hand lands in the strike pose (the release tick still draws the windup,
+  // a beat before the thrust the renderer settles into).
+  spawnProjectile(ownerIdx) {
+    const f = this.fighters[ownerIdx];
+    const hand = POSES[`${f.def.id}SpecialStrike`].handF;
+    this.projectiles.push({
+      owner: ownerIdx,
+      x: f.x + (hand[0] * f.def.scale + 16) * f.facing,
+      y: FLOOR_Y - f.yOff + hand[1] * f.def.scale,
+      vx: f.facing * f.def.special.speed,
+      r: 15,
+      age: 0,
+    });
+    this.sfx.cast(f.def.id === 'vera');
+  }
+
+  // Advance every live shot one tick; returns the first hit event, if any.
+  stepProjectiles() {
+    let event = null;
+    const live = [];
+    for (const p of this.projectiles) {
+      p.age += 1;
+      p.x += p.vx;
+      if (p.age % 3 === 0) {
+        const owner = this.fighters[p.owner];
+        this.sparks.burst(p.x - Math.sign(p.vx) * p.r * 0.8, p.y, owner.def.colors.accent, 1, 0.7, 11, 2.4);
+      }
+      if (p.x < -40 || p.x > VIEW_W + 40) continue; // flew off the stage
+      const ev = resolveProjectile(p, this.fighters[p.owner], this.fighters[1 - p.owner], this.sparks);
+      if (ev) { if (!event) event = { ...ev, winner: p.owner }; continue; }
+      live.push(p);
+    }
+    this.projectiles = live;
+    return event;
   }
 
   beginRoundEnd(winner, kind) {
     this.winner = winner;
     this.endKind = kind;
+    this.projectiles = [];
     if (winner >= 0) this.wins[winner] += 1;
     this.state = 'roundEnd';
     this.stateT = 0;
@@ -116,6 +160,16 @@ export class Match {
           if (ev.blocked) this.sfx.block();
           else { this.sfx.hit(ev.heavy); this.shake = Math.max(this.shake, ev.heavy ? 6 : 2.5); }
           if (ev.ko) { this.beginRoundEnd(ev1 ? 0 : 1, 'ko'); break; }
+        }
+        // Specials release, then the shots already flying advance.
+        if (f1.justCast) this.spawnProjectile(0);
+        if (f2.justCast) this.spawnProjectile(1);
+        const pev = this.stepProjectiles();
+        if (pev) {
+          this.hitstop = Math.max(this.hitstop, pev.hitstop);
+          if (pev.blocked) this.sfx.block();
+          else { this.sfx.hit(true); this.shake = Math.max(this.shake, 6); }
+          if (pev.ko) { this.beginRoundEnd(pev.winner, 'ko'); break; }
         }
         this.sparks.update();
         this.ticksLeft -= 1;

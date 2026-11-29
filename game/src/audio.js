@@ -59,6 +59,11 @@ export class Sfx {
   }
 
   whoosh(heavy) { this.noise(heavy ? 0.22 : 0.13, heavy ? 700 : 1100, heavy ? 0.5 : 0.32); }
+  cast(frost) {
+    // Fire rises and roars; frost falls and rings.
+    if (frost) { this.tone(1500, 480, 0.28, 0.2, 'sine'); this.noise(0.2, 4200, 0.14, 'highpass'); }
+    else { this.tone(150, 740, 0.24, 0.3, 'sawtooth'); this.noise(0.26, 850, 0.24); }
+  }
   hit(heavy) {
     this.noise(heavy ? 0.2 : 0.12, 2400, heavy ? 0.6 : 0.4, 'highpass');
     this.tone(heavy ? 190 : 260, 60, heavy ? 0.24 : 0.15, heavy ? 0.55 : 0.38, 'triangle');

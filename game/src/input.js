@@ -3,9 +3,9 @@
 // is meant to — the judge's "inputs that come out when you mean them".
 
 const GAME_CODES = new Set([
-  'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF', 'KeyG',
+  'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF', 'KeyG', 'KeyH',
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
-  'Comma', 'Period', 'Space', 'Enter', 'Digit1', 'Digit2',
+  'Comma', 'Period', 'Slash', 'Space', 'Enter', 'Digit1', 'Digit2',
 ]);
 
 export class Keyboard {
@@ -30,6 +30,7 @@ export class Keyboard {
       block: this.down.has(map.block),
       lightPressed: this.pressed.has(map.light),
       heavyPressed: this.pressed.has(map.heavy),
+      specialPressed: this.pressed.has(map.special),
     };
   }
 
@@ -41,5 +42,5 @@ export class Keyboard {
 }
 
 export const IDLE_INPUT = Object.freeze({
-  left: false, right: false, jumpPressed: false, block: false, lightPressed: false, heavyPressed: false,
+  left: false, right: false, jumpPressed: false, block: false, lightPressed: false, heavyPressed: false, specialPressed: false,
 });

@@ -2,7 +2,7 @@
 // it is in right now. Combat (combat.js) reads strikePoint() and the body box
 // from here, so the animation and the hit detection can never disagree.
 
-import { BODY_HALF, BODY_HEIGHT, FLOOR_Y, GRAVITY, JUMP_VELOCITY, MAX_HEALTH, STAGE_MAX_X, STAGE_MIN_X } from './config.js';
+import { BODY_HALF, BODY_HEIGHT, FLOOR_Y, GRAVITY, JUMP_VELOCITY, MAX_HEALTH, MAX_METER, STAGE_MAX_X, STAGE_MIN_X } from './config.js';
 import { POSES, clamp01, clonePose, easeInOut, easeInQuad, easeOutCubic, lerpPose } from './poses.js';
 
 export class Fighter {
@@ -10,6 +10,7 @@ export class Fighter {
     this.def = def;
     this.startX = x;
     this.startFacing = facing;
+    this.meter = 0; // special-move meter; survives rounds, zeroed per match
     this.reset(x, facing);
   }
 
@@ -24,9 +25,11 @@ export class Fighter {
     this.stateT = 0;
     this.walkPhase = 0;
     this.breathT = Math.random() * 60;
-    this.attackKind = null;   // 'light' | 'heavy'
+    this.attackKind = null;   // 'light' | 'heavy' | 'special'
     this.attackDef = null;
     this.hasHit = false;
+    this.castDone = false;    // the special's projectile has been released
+    this.justCast = false;    // set on the release tick; match.js spawns the shot
     this.justStruck = false;  // set on the first active tick (the whoosh moment)
     this.stunLeft = 0;
     this.blockDip = 0;
@@ -50,12 +53,22 @@ export class Fighter {
   }
 
   startAttack(kind) {
+    // A special is gated on the meter: not enough charge, nothing comes out.
+    if (kind === 'special') {
+      if (this.meter < this.def.special.cost) return;
+      this.meter -= this.def.special.cost;
+    }
     this.state = 'attack';
     this.stateT = 0;
     this.attackKind = kind;
     this.attackDef = this.def[kind];
     this.hasHit = false;
+    this.castDone = false;
     this.justStruck = false;
+  }
+
+  gainMeter(amount) {
+    this.meter = Math.min(MAX_METER, this.meter + amount);
   }
 
   // Called by combat.js when this fighter is on the receiving end.
@@ -80,6 +93,7 @@ export class Fighter {
   update(input, opponent) {
     this.breathT += 1;
     this.justStruck = false;
+    this.justCast = false;
     if (this.blockDip > 0) this.blockDip -= 1;
 
     // Gravity and pushback always apply.
@@ -117,6 +131,11 @@ export class Fighter {
       const a = this.attackDef;
       const phase = this.attackPhase();
       if (phase === 'active' && !this.justStruck && this.stateT === a.startup) this.justStruck = true;
+      // The special releases its projectile on the first active tick.
+      if (this.attackKind === 'special' && phase === 'active' && !this.castDone) {
+        this.castDone = true;
+        this.justCast = true;
+      }
       // A heavy attack lunges: the body travels with the strike.
       if (a.lunge && (phase === 'startup' && this.stateT >= a.startup - 4 || phase === 'active')) {
         this.x += this.facing * a.lunge;
@@ -134,6 +153,7 @@ export class Fighter {
 
     // Neutral: face the opponent, then act on input.
     if (this.grounded && opponent.state !== 'ko') this.facing = opponent.x >= this.x ? 1 : -1;
+    if (input.specialPressed) { this.startAttack('special'); return; }
     if (input.lightPressed) { this.startAttack('light'); return; }
     if (input.heavyPressed) { this.startAttack('heavy'); return; }
     if (input.block && this.grounded) { this.state = 'block'; this.stateT = 0; return; }
@@ -178,8 +198,9 @@ export class Fighter {
         break;
       }
       case 'attack': {
-        const windup = this.attackKind === 'light' ? POSES.lightWindup : POSES[`${this.def.id}HeavyWindup`];
-        const strike = this.attackKind === 'light' ? POSES.lightStrike : POSES[`${this.def.id}HeavyStrike`];
+        const cap = this.attackKind[0].toUpperCase() + this.attackKind.slice(1);
+        const windup = this.attackKind === 'light' ? POSES.lightWindup : POSES[`${this.def.id}${cap}Windup`];
+        const strike = this.attackKind === 'light' ? POSES.lightStrike : POSES[`${this.def.id}${cap}Strike`];
         const a = this.attackDef;
         const phase = this.attackPhase();
         if (phase === 'startup') {
@@ -233,7 +254,9 @@ export class Fighter {
   }
 
   // World position of the striking limb while the attack is live, else null.
+  // A special has no melee strike — its projectile does the hitting.
   strikePoint() {
+    if (this.attackKind === 'special') return null;
     if (this.state !== 'attack' || this.attackPhase() !== 'active' || this.hasHit) return null;
     const pose = this.getPose();
     const pt = this.jointWorld(pose, this.attackDef.limb);

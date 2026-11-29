@@ -13,7 +13,7 @@ function mulberry32(seed) {
   };
 }
 
-const EMPTY = { left: false, right: false, jumpPressed: false, block: false, lightPressed: false, heavyPressed: false };
+const EMPTY = { left: false, right: false, jumpPressed: false, block: false, lightPressed: false, heavyPressed: false, specialPressed: false };
 
 export class AiController {
   constructor(seed = 7) {
@@ -34,6 +34,8 @@ export class AiController {
     const r = this.rand();
     // React: the opponent just started an attack nearby — often worth a block.
     if (foe.state === 'attack' && dist < 190 && r < 0.55) return 'block';
+    // A charged meter at projectile range: loose the special, sometimes.
+    if (me.meter >= me.def.special.cost && dist > 250 && dist < 780 && r < 0.30) return 'special';
     if (dist > 330) return r < 0.14 ? 'jumpIn' : 'approach';
     if (dist > 170) {
       if (r < 0.55) return 'approach';
@@ -89,11 +91,16 @@ export class AiController {
         if (dist > me.def.heavy.range + 26) out[toward] = true;
         else if (!busy && me.grounded) { this.press = 'heavy'; this.plan = 'wait'; this.planT = 16; }
         break;
+      case 'special':
+        if (dist < 230) out[away] = true; // keep the shot's range honest
+        else if (!busy && me.grounded) { this.press = 'special'; this.plan = 'wait'; this.planT = 18; }
+        break;
       default: // wait — hold ground, stay ready
         break;
     }
     if (this.press === 'light') { out.lightPressed = true; this.press = null; }
     if (this.press === 'heavy') { out.heavyPressed = true; this.press = null; }
+    if (this.press === 'special') { out.specialPressed = true; this.press = null; }
     return out;
   }
 }

@@ -77,11 +77,41 @@ export function resolveStrike(attacker, defender, sparks) {
   const atk = { ...attacker.attackDef, fromX: attacker.x };
   const blocked = defender.state === 'block' && defender.grounded;
   defender.takeHit(atk, blocked);
+  // Fighting charges the meter: landing a hit pays the most, taking one pays
+  // a little, so a special is always a few exchanges away.
+  attacker.gainMeter(blocked ? 6 : attacker.attackKind === 'heavy' ? 18 : 13);
+  defender.gainMeter(blocked ? 4 : 9);
   if (blocked) sparks.blockSparks(cx, cy);
   else sparks.hitSparks(cx, cy, attacker.def.colors.accent, attacker.attackKind === 'heavy');
   return {
     blocked,
     heavy: attacker.attackKind === 'heavy',
+    ko: defender.health <= 0,
+    x: cx, y: cy,
+    hitstop: blocked ? 2 : atk.hitstop,
+  };
+}
+
+// Try to land a flying projectile on a fighter. Same event shape as
+// resolveStrike, or null when it passes by.
+export function resolveProjectile(proj, owner, defender, sparks) {
+  const box = defender.bodyBox();
+  const cx = Math.max(box.x0, Math.min(box.x1, proj.x));
+  const cy = Math.max(box.y0, Math.min(box.y1, proj.y));
+  const dx = proj.x - cx;
+  const dy = proj.y - cy;
+  if (dx * dx + dy * dy > proj.r * proj.r) return null;
+
+  const atk = { ...owner.def.special, fromX: proj.x };
+  const blocked = defender.state === 'block' && defender.grounded;
+  defender.takeHit(atk, blocked);
+  owner.gainMeter(blocked ? 3 : 8);
+  defender.gainMeter(blocked ? 4 : 9);
+  if (blocked) sparks.blockSparks(cx, cy);
+  else sparks.hitSparks(cx, cy, owner.def.colors.accent, true);
+  return {
+    blocked,
+    heavy: true,
     ko: defender.health <= 0,
     x: cx, y: cy,
     hitstop: blocked ? 2 : atk.hitstop,
