@@ -9,10 +9,13 @@ whipping flame kick) against **Vera**, Frost Warden (slower, a long overhead
 glacier chop). Play a friend on one keyboard, or face Vera's CPU — she reads,
 blocks and punishes. Best of three rounds, 60 seconds a round.
 
-- **Player 1:** A/D move · W jump · S block · F light · G heavy
-- **Player 2:** ←/→ move · ↑ jump · ↓ block · , light · . heavy
+- **Player 1:** A/D move · W jump · S block · F light · G heavy · H special
+- **Player 2:** ←/→ move · ↑ jump · ↓ block · , light · . heavy · / special
 - Light attacks are quick and short; heavy attacks reach far but recover
   slowly. Hold block to guard — blocked hits deal only chip damage.
+- Landing and taking hits charges the **meter** under your health bar. At 50
+  meter, loose your special: Kaito hurls an **Ember Bolt** fireball, Vera a
+  **Glacier Shard** of ice — full-screen pressure no fist can match.
 - Hits freeze the action for a beat (hitstop), sparks mark every connection,
   and a clean heavy shakes the screen.
 
@@ -34,7 +37,7 @@ vendored library in `vendor/makefun-game.ts`.
 | `game/src/config.js` | Arena, match rules, per-fighter frame data, key maps |
 | `game/src/poses.js` | Keyframed poses (windup / strike / recover) and blending |
 | `game/src/fighters.js` | Fighter state machine, movement, attacks, current pose |
-| `game/src/combat.js` | Pose-driven hit resolution and the spark field |
+| `game/src/combat.js` | Pose-driven hit resolution, projectiles and the spark field |
 | `game/src/ai.js` | The CPU opponent, playing through the same input shape |
 | `game/src/match.js` | Match flow: intros, timer, rounds, KO and results |
 | `game/src/render.js` | Stage, fighters, HUD and screens (canvas 2D) |

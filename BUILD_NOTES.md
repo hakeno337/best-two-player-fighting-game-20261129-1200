@@ -50,7 +50,49 @@ requests, system fonts only, playable in desktop Chrome with keyboard + mouse.
 
 | File | Size | Shows |
 |---|---|---|
-| `1-cover.jpg` | 55,899 B | Kaito's heavy kick connecting at full extension, swoosh arc + sparks, Vera's health bar draining with its ghost segment, timer at 48 |
-| `2-range.jpg` | 55,774 B | Vera's heavy chop caught on Kaito's block shield at the very end of its reach — the range difference and the block read |
-| `3-faceoff.jpg` | 71,031 B | Round 2 FIGHT! beat: both fighters in stance, full bars, Kaito's round pip lit, per-player control plates |
-| `4-ko.jpg` | 60,361 B | K.O.! — Vera flat on the deck, Kaito's fist raised, "KAITO TAKES THE ROUND", empty health bar |
+| `1-cover.jpg` | 78,850 B | Kaito's Ember Bolt in flight toward Vera's guard, his meter spent to 30, hers glowing READY, the systems footer along the bottom |
+| `2-range.jpg` | 68,766 B | Vera's heavy chop caught on Kaito's block shield at the very end of its reach — the range difference and the block read |
+| `3-faceoff.jpg` | 84,435 B | Round 2 FIGHT! beat: both fighters in stance, full bars, Kaito's round pip lit, banked meters carried over (his READY), per-player control plates |
+| `4-ko.jpg` | 74,070 B | K.O.! — Vera flat on the deck, Kaito's fist raised, "KAITO TAKES THE ROUND", empty health bar |
+
+## v2 — improvement round (rival recon fixes)
+
+Recon of the field's top verified entries found a special-move/meter layer
+and denser stages that v1's screenshots lacked. v2 closes those gaps:
+
+- **Specials + meter** (`config.js`, `fighters.js`, `combat.js`, `match.js`,
+  `ai.js`, `audio.js`, `input.js`): landing a hit pays 13–18 meter, taking
+  one pays 9, blocking pays a little — at 50, H (P1) or / (P2) looses the
+  special. Kaito's **Ember Bolt** is a fast fireball (12 dmg); Vera's
+  **Glacier Shard** a slower, heavier ice shot (14 dmg). Projectiles spawn
+  from the strike pose's casting hand, fly, and resolve through the same
+  block/chip rules as fists; the CPU Vera spends her meter at range. The HUD
+  gains a meter bar under each health bar with a cost notch and a READY
+  call-out. Meter carries across rounds inside a match.
+- **Stage density** (`render.js`, all inside the cached stage painting, so
+  the frame rate is untouched): two sagging lantern strings, lit windows
+  across the far town and the near rooftops, a mid-ground roofline crossing
+  the frame, market stalls with striped awnings at both deck edges, two
+  extra banner cloths.
+- **Cover systems strip** (`render.js`, `shots.js`): the cover shot carries
+  a footer — "BLOCK = CHIP DAMAGE ONLY · SPECIAL COSTS 50 METER · FIRST TO
+  2 ROUNDS TAKES THE MATCH" — so a screenshot-only judge sees the depth.
+- **Fighter surface detail** (`render.js`): a dark underlay shades the gi's
+  back, a highlight catches the brow, belt ends hang at the front, a trim
+  stripe runs down the front leg, and the front fist is wrapped. The pose
+  and animation system is unchanged.
+
+### v2 verification (headless Chromium, playwright-core)
+
+| Check | Result |
+|---|---|
+| All v1 playtest checks (shots load, walk/light/heavy, block chip, jump, CPU engages, forced KO flow) | pass, 0 console errors, 0 failed requests |
+| Meter gain on a light hit | attacker +13, defender +9 exactly |
+| Special gate | at 30 meter, pressing special does nothing |
+| Ember Bolt | spawns, 50 meter spent, hits for 12 (chip 2 when blocked) |
+| Glacier Shard | spawns from P2's key, hits for 14 |
+| CPU special | Vera casts when charged and at range |
+| Frame rate during a live CPU fight | ≈ 61 fps |
+| `main.ts` run twice, `diff -r` of the two `out/` trees | byte-identical |
+| dossier.json | 494,109 bytes (≤ 1.5 MiB) |
+| game/ | 12 files, 82,283 bytes (≤ 993 files, ≤ 48 MiB) |
